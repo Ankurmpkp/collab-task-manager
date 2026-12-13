@@ -1,0 +1,32 @@
+{
+  "clients": 200,
+  "rate_per_s": 20.0,
+  "duration_s": 40.0,
+  "killed": "task-svc-2",
+  "killed_at_s": 10.0,
+  "restarted_at_s": 26.13,
+  "initial_replicas": {
+    "task-svc-2": 101,
+    "task-svc-1": 99
+  },
+  "sockets_dropped": 101,
+  "reconnected": 101,
+  "reconnected_to": {
+    "task-svc-1": 101
+  },
+  "reconnect_ms": {
+    "count": 101,
+    "mean": 630.93,
+    "p50": 736.64,
+    "p95": 1025.77,
+    "p99": 1027.41,
+    "max": 1028.24
+  },
+  "resync_failed": 0,
+  "writes_ok": 699,
+  "writes_failed_at_gateway": 0,
+  "gateway_errors": [],
+  "retry_found_already_applied": 0,
+  "writes_lost_after_retry": 0,
+  "clients_with_stale_view_at_end": 0
+}

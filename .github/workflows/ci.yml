@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  task-svc:
+    name: Go service tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: task-svc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: task-svc/go.mod
+          cache-dependency-path: task-svc/go.sum
+      - run: go vet ./...
+      # Integration tests start real Postgres and Redis with testcontainers.
+      - run: go test -race -count=1 ./...
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx ng test --watch=false
+      - run: npx ng build
+
+  e2e:
+    name: Compose stack, live-update latency and failover
+    runs-on: ubuntu-latest
+    needs: [task-svc, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r loadtest/requirements.txt
+      - name: Start stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Live-update latency (200 clients)
+        run: python loadtest/latency.py --clients 200 --rate 20 --duration 20 --out loadtest/out/latency.json
+      - name: Kill a replica under load (200 clients)
+        run: python loadtest/failover.py --clients 200 --rate 20 --duration 30 --kill-after 8 --out loadtest/out/failover.json
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: loadtest-results
+          path: loadtest/out/

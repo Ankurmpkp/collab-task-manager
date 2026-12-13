@@ -1,0 +1,30 @@
+{
+  "clients": 500,
+  "rate_per_s": 20.0,
+  "duration_s": 30.0,
+  "replicas": {
+    "task-svc-1": 249,
+    "task-svc-2": 251
+  },
+  "writes_ok": 581,
+  "writes_failed": 0,
+  "deliveries_expected": 290500,
+  "deliveries_received": 290500,
+  "delivery_ratio": 1.0,
+  "end_to_end_ms": {
+    "count": 290500,
+    "mean": 21.18,
+    "p50": 22.02,
+    "p95": 31.17,
+    "p99": 35.25,
+    "max": 49.55
+  },
+  "fanout_ms": {
+    "count": 290500,
+    "mean": 17.0,
+    "p50": 17.91,
+    "p95": 26.84,
+    "p99": 30.34,
+    "max": 43.98
+  }
+}

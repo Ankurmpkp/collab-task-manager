@@ -1,0 +1,79 @@
+name: taskapp
+
+x-task-svc: &task-svc
+  build: ./task-svc
+  image: taskapp/task-svc
+  environment: &task-env
+    DATABASE_URL: postgres://taskapp:taskapp@postgres:5432/taskapp?sslmode=disable
+    REDIS_URL: redis://redis:6379/0
+    OIDC_ISSUER: http://localhost:8180/realms/taskapp
+    OIDC_JWKS_URL: http://keycloak:8080/realms/taskapp/protocol/openid-connect/certs
+    OIDC_AUDIENCE: taskapp-api
+    S3_ENDPOINT: seaweedfs:8333
+    WS_ORIGINS: localhost:8080
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_started }
+    keycloak: { condition: service_healthy }
+    seaweedfs: { condition: service_started }
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: taskapp
+      POSTGRES_USER: taskapp
+      POSTGRES_PASSWORD: taskapp
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskapp"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=256
+    volumes: [seaweed:/data]
+
+  keycloak:
+    image: keycloak/keycloak:26.4
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./deploy/keycloak/taskapp-realm.json:/opt/keycloak/data/import/taskapp-realm.json:ro
+    ports: ["8180:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 40
+
+  migrate:
+    <<: *task-svc
+    command: ["migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  task-svc-1:
+    <<: *task-svc
+    environment: { <<: *task-env, REPLICA_NAME: task-svc-1 }
+    ports: ["8001:8000"]
+  task-svc-2:
+    <<: *task-svc
+    environment: { <<: *task-env, REPLICA_NAME: task-svc-2 }
+    ports: ["8002:8000"]
+
+  gateway:
+    build: ./frontend
+    image: taskapp/gateway
+    ports: ["8080:8080"]
+    depends_on: [task-svc-1, task-svc-2]
+
+volumes:
+  seaweed:
